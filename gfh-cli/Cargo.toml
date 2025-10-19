@@ -1,0 +1,21 @@
+[package]
+name = "gfh-cli"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+keywords.workspace = true
+categories.workspace = true
+description.workspace = true
+
+[[bin]]
+name = "gfh"
+path = "src/main.rs"
+
+[dependencies]
+gfh.workspace = true
+clap.workspace = true
+anyhow.workspace = true
+colored.workspace = true
+serde.workspace = true
