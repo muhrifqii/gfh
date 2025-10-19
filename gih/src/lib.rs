@@ -11,13 +11,13 @@ pub mod repo;
 pub mod scanner;
 
 /// Main library facade for managing repositories
-pub struct Gfh {
+pub struct Gih {
     config: Config,
     backend: Arc<dyn GitBackend>,
 }
 
-impl Gfh {
-    /// Create a new Gfh instance with the given config and backend
+impl Gih {
+    /// Create a new Gih instance with the given config and backend
     pub fn new(config: Config, backend: Arc<dyn GitBackend>) -> Self {
         Self { config, backend }
     }
@@ -72,10 +72,10 @@ mod tests {
     use std::path::PathBuf;
 
     #[test]
-    fn test_new_gfh() {
+    fn test_new_gih() {
         let config = Config::default();
-        let gfh = Gfh::with_config(config);
-        assert_eq!(gfh.config().repos().len(), 0);
+        let gih = Gih::with_config(config);
+        assert_eq!(gih.config().repos().len(), 0);
     }
 
     #[test]

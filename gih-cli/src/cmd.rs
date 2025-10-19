@@ -1,19 +1,19 @@
 use anyhow::Result;
 use colored::*;
-use gfh::{
-    Gfh,
+use gih::{
+    Gih,
     config::RepoConfig,
     repo::{RepoStatus, Repository},
 };
 use std::path::{Path, PathBuf};
 
 pub fn list(config_path: Option<&Path>, show_status: bool) -> Result<()> {
-    let gfh = Gfh::from_config_file(config_path)?;
-    let repos = gfh.repos()?;
+    let gih = Gih::from_config_file(config_path)?;
+    let repos = gih.repos()?;
 
     if repos.is_empty() {
         println!("{}", "No repositories configured.".yellow());
-        println!("Use {} to add repositories.", "gfh scan".cyan());
+        println!("Use {} to add repositories.", "gih scan".cyan());
         return Ok(());
     }
 
@@ -39,7 +39,7 @@ pub fn list(config_path: Option<&Path>, show_status: bool) -> Result<()> {
 }
 
 pub fn scan(config_path: Option<&Path>, paths: &[PathBuf], save: bool) -> Result<()> {
-    let gfh = Gfh::from_config_file(config_path)?;
+    let gih = Gih::from_config_file(config_path)?;
 
     let scan_paths = if paths.is_empty() {
         vec![std::env::current_dir()?]
@@ -48,7 +48,7 @@ pub fn scan(config_path: Option<&Path>, paths: &[PathBuf], save: bool) -> Result
     };
 
     println!("{}", "Scanning for repositories...".cyan());
-    let repos = gfh.scan(&scan_paths)?;
+    let repos = gih.scan(&scan_paths)?;
 
     if repos.is_empty() {
         println!("{}", "No repositories found.".yellow());
@@ -65,7 +65,7 @@ pub fn scan(config_path: Option<&Path>, paths: &[PathBuf], save: bool) -> Result
     }
 
     if save {
-        let mut config = gfh.config().clone();
+        let mut config = gih.config().clone();
         for repo in repos {
             // Check if already exists
             let exists = config.repos().iter().any(|r| r.path == repo.path);
@@ -92,8 +92,8 @@ pub fn scan(config_path: Option<&Path>, paths: &[PathBuf], save: bool) -> Result
 }
 
 pub fn status(config_path: Option<&Path>, only_dirty: bool) -> Result<()> {
-    let gfh = Gfh::from_config_file(config_path)?;
-    let repos = gfh.repos()?;
+    let gih = Gih::from_config_file(config_path)?;
+    let repos = gih.repos()?;
 
     if repos.is_empty() {
         println!("{}", "No repositories configured.".yellow());
@@ -133,8 +133,8 @@ pub fn status(config_path: Option<&Path>, only_dirty: bool) -> Result<()> {
 }
 
 pub fn pull(config_path: Option<&Path>, filter: Option<&str>) -> Result<()> {
-    let gfh = Gfh::from_config_file(config_path)?;
-    let repos = gfh.repos()?;
+    let gih = Gih::from_config_file(config_path)?;
+    let repos = gih.repos()?;
 
     if repos.is_empty() {
         println!("{}", "No repositories configured.".yellow());
@@ -176,8 +176,8 @@ pub fn pull(config_path: Option<&Path>, filter: Option<&str>) -> Result<()> {
 }
 
 pub fn push(config_path: Option<&Path>, filter: Option<&str>) -> Result<()> {
-    let gfh = Gfh::from_config_file(config_path)?;
-    let repos = gfh.repos()?;
+    let gih = Gih::from_config_file(config_path)?;
+    let repos = gih.repos()?;
 
     if repos.is_empty() {
         println!("{}", "No repositories configured.".yellow());
@@ -219,8 +219,8 @@ pub fn push(config_path: Option<&Path>, filter: Option<&str>) -> Result<()> {
 }
 
 pub fn execute(config_path: Option<&Path>, filter: Option<&str>, args: &[String]) -> Result<()> {
-    let gfh = Gfh::from_config_file(config_path)?;
-    let repos = gfh.repos()?;
+    let gih = Gih::from_config_file(config_path)?;
+    let repos = gih.repos()?;
 
     if repos.is_empty() {
         println!("{}", "No repositories configured.".yellow());
@@ -281,10 +281,10 @@ pub fn add(
     name: Option<String>,
     tags: Vec<String>,
 ) -> Result<()> {
-    let gfh = Gfh::from_config_file(config_path)?;
-    let mut config = gfh.config().clone();
+    let gih = Gih::from_config_file(config_path)?;
+    let mut config = gih.config().clone();
 
-    let repo = Repository::new(path.clone(), gfh.backend().clone())?;
+    let repo = Repository::new(path.clone(), gih.backend().clone())?;
     let name = name.unwrap_or_else(|| repo.name.clone());
 
     config.add_repo(RepoConfig {
@@ -302,8 +302,8 @@ pub fn add(
 }
 
 pub fn remove(config_path: Option<&Path>, repo_name: &str) -> Result<()> {
-    let gfh = Gfh::from_config_file(config_path)?;
-    let config = gfh.config();
+    let gih = Gih::from_config_file(config_path)?;
+    let config = gih.config();
 
     let initial_len = config.repos().len();
     config.remove_repo(repo_name);

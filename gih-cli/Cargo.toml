@@ -1,5 +1,5 @@
 [package]
-name = "gfh-cli"
+name = "gih-cli"
 version.workspace = true
 edition.workspace = true
 authors.workspace = true
@@ -10,11 +10,11 @@ categories.workspace = true
 description.workspace = true
 
 [[bin]]
-name = "gfh"
+name = "gih"
 path = "src/main.rs"
 
 [dependencies]
-gfh.workspace = true
+gih.workspace = true
 clap.workspace = true
 anyhow.workspace = true
 colored.workspace = true

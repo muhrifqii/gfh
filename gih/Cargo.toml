@@ -1,5 +1,5 @@
 [package]
-name = "gfh"
+name = "gih"
 version.workspace = true
 edition.workspace = true
 authors.workspace = true

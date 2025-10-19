@@ -192,7 +192,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "gfh"
+name = "gih"
 version = "0.1.0"
 dependencies = [
  "anyhow",
@@ -205,13 +205,13 @@ dependencies = [
 ]
 
 [[package]]
-name = "gfh-cli"
+name = "gih-cli"
 version = "0.1.0"
 dependencies = [
  "anyhow",
  "clap",
  "colored",
- "gfh",
+ "gih",
  "serde",
 ]
 

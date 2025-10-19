@@ -5,7 +5,7 @@ use std::path::PathBuf;
 mod cmd;
 
 #[derive(Parser)]
-#[command(name = "gfh")]
+#[command(name = "gih")]
 #[command(author, version, about = "Git from Home - Manage multiple git repositories", long_about = None)]
 struct Cli {
     #[command(subcommand)]

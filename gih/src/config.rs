@@ -91,6 +91,6 @@ impl Config {
     fn default_config_path() -> Result<PathBuf> {
         let home = dirs::home_dir()
             .ok_or_else(|| Error::Config("Could not find home directory".to_string()))?;
-        Ok(home.join(".gfh/config.toml"))
+        Ok(home.join(".gih/config.toml"))
     }
 }

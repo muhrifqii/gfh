@@ -1,17 +1,17 @@
 [workspace]
-members = ["gfh", "gfh-cli"]
+members = ["gih", "gih-cli"]
 resolver = "3"
 
 [workspace.package]
-name = "gfh"
+name = "gih"
 version = "0.1.0"
 authors = ["Muhammad Rifqi Fatchurrahman <muh_rif@live.com>"]
 license = "MIT OR Apache-2.0"
 readme = "README.md"
 categories = ["command-line-utilities", "development-tools"]
 keywords = ["git", "repository", "management", "cli", "vcs"]
-repository = "https://github.com/muhrifqii/gfh"
-homepage = "https://github.com/muhrifqii/gfh"
+repository = "https://github.com/muhrifqii/gih"
+homepage = "https://github.com/muhrifqii/gih"
 description = """
 Centralized rust based tools for managing multiple git repositories from home
 """
@@ -19,7 +19,7 @@ rust-version = "1.90.0"
 edition = "2024"
 
 [workspace.dependencies]
-gfh = { path = "gfh"}
+gih = { path = "gih"}
 anyhow = "1.0.100"
 thiserror = "2.0.17"
 clap = { version = "4.5.49", features = ["derive"] }
