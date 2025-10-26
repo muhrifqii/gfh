@@ -6,6 +6,7 @@ use std::{
 use serde::{Deserialize, Serialize};
 
 use crate::error::{Error, Result};
+use crate::ignore;
 
 const DEFAULT_SCAN_DEPTH: usize = 2;
 
@@ -20,11 +21,7 @@ impl Default for Settings {
     fn default() -> Self {
         Self {
             scan_depth: DEFAULT_SCAN_DEPTH,
-            ignore_patterns: vec![
-                "node_modules".to_string(),
-                "target".to_string(),
-                ".git".to_string(),
-            ],
+            ignore_patterns: ignore::get_default_patterns(),
         }
     }
 }
@@ -84,8 +81,9 @@ impl Config {
         self.repos.push(repo);
     }
 
-    pub fn remove_repo(&self, repo_name: &str) {
-        todo!()
+    pub fn remove_repo(&mut self, name: &str) {
+        self.repos
+            .retain(|r| r.name != name && r.path.to_string_lossy() != name);
     }
 
     fn default_config_path() -> Result<PathBuf> {

@@ -9,7 +9,6 @@ use crate::{
 pub struct Repository {
     pub path: PathBuf,
     pub name: String,
-    backend: Arc<dyn GitBackend>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -17,6 +16,7 @@ pub struct BranchInfo {
     pub name: String,
     pub upstream: Option<String>,
     pub head_commit: String,
+    pub detached: bool,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -43,38 +43,6 @@ impl Repository {
             .unwrap_or("unknown")
             .to_string();
 
-        Ok(Self {
-            path,
-            name,
-            backend,
-        })
-    }
-
-    pub fn status(&self) -> Result<RepoStatus> {
-        self.backend.status(&self.path)
-    }
-
-    pub fn pull(&self) -> Result<crate::backend::GitOutput> {
-        self.backend.pull(&self.path)
-    }
-
-    pub fn push(&self) -> Result<crate::backend::GitOutput> {
-        self.backend.push(&self.path)
-    }
-
-    pub fn fetch(&self) -> Result<crate::backend::GitOutput> {
-        self.backend.fetch(&self.path)
-    }
-
-    pub fn execute(&self, args: &[&str]) -> Result<crate::backend::GitOutput> {
-        self.backend.execute(&self.path, args)
-    }
-
-    pub fn remotes(&self) -> Result<Vec<String>> {
-        self.backend.remotes(&self.path)
-    }
-
-    pub fn branches(&self) -> Result<Vec<String>> {
-        self.backend.branches(&self.path)
+        Ok(Self { path, name })
     }
 }

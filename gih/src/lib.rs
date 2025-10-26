@@ -7,6 +7,7 @@ use crate::{
 pub mod backend;
 pub mod config;
 pub mod error;
+pub mod ignore;
 pub mod repo;
 pub mod scanner;
 
@@ -44,7 +45,7 @@ impl Gih {
 
     /// Scan for repositories in given paths
     pub fn scan(&self, paths: &[std::path::PathBuf]) -> Result<Vec<Repository>> {
-        let scanner = RepoScanner::new(Arc::clone(&self.backend));
+        let scanner = RepoScanner::new(Arc::clone(&self.backend), &self.config.settings);
         scanner.scan(paths)
     }
 

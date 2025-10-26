@@ -2,10 +2,7 @@ pub mod shell;
 
 use std::{fmt::Debug, path::Path};
 
-use crate::{
-    error::Result,
-    repo::{BranchInfo, RepoStatus},
-};
+use crate::{error::Result, repo::RepoStatus};
 
 /// Trait for git backend implementations
 ///
@@ -16,9 +13,6 @@ use crate::{
 pub trait GitBackend: Debug + Send + Sync + 'static {
     /// Get the status of a repository
     fn status(&self, repo_path: &Path) -> Result<RepoStatus>;
-
-    /// Get current branch information
-    fn branch_info(&self, repo_path: &Path) -> Result<BranchInfo>;
 
     /// Pull from remote
     fn pull(&self, repo_path: &Path) -> Result<GitOutput>;
@@ -36,12 +30,6 @@ pub trait GitBackend: Debug + Send + Sync + 'static {
     fn is_repo(&self, path: &Path) -> bool {
         path.join(".git").exists()
     }
-
-    /// Get list of remotes
-    fn remotes(&self, repo_path: &Path) -> Result<Vec<String>>;
-
-    /// Get list of branches
-    fn branches(&self, repo_path: &Path) -> Result<Vec<String>>;
 }
 
 pub type DefaultBackend = shell::ShellBackend;

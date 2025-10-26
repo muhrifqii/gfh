@@ -303,7 +303,7 @@ pub fn add(
 
 pub fn remove(config_path: Option<&Path>, repo_name: &str) -> Result<()> {
     let gih = Gih::from_config_file(config_path)?;
-    let config = gih.config();
+    let mut config = gih.config().clone();
 
     let initial_len = config.repos().len();
     config.remove_repo(repo_name);

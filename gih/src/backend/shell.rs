@@ -36,7 +36,7 @@ impl ShellBackend {
         let mut conflicted = 0;
 
         for line in output.lines() {
-            if line.is_empty() {
+            if line.is_empty() || line.starts_with("##") {
                 continue;
             }
 
@@ -65,38 +65,90 @@ impl ShellBackend {
         (staged, modified, untracked, conflicted)
     }
 
-    fn parse_ahead_behind(&self, output: &str) -> (usize, usize) {
+    fn parse_porcelain_branch(&self, output: &str) -> (BranchInfo, usize, usize) {
         for line in output.lines() {
-            if line.starts_with("##") {
-                if let Some(tracking) = line.split("...").nth(1) {
-                    if let Some(ahead_behind) = tracking.split('[').nth(1) {
-                        let ahead_behind = ahead_behind.trim_end_matches(']');
-                        let mut ahead = 0;
-                        let mut behind = 0;
+            if !line.starts_with("##") {
+                continue;
+            }
+            let line = &line[3..];
+            return if let Some((branch_section, ab_section)) = line.split_once(' ') {
+                // have diff OR in detached HEAD
+                let (branch_name, upstream_name) = self.parse_branch(branch_section);
+                let (detached, ahead, behind) = self.parse_ahead_behind(ab_section);
+                (
+                    BranchInfo {
+                        name: branch_name,
+                        upstream: upstream_name,
+                        head_commit: String::new(),
+                        detached,
+                    },
+                    ahead,
+                    behind,
+                )
+            } else {
+                let (branch_name, upstream_name) = self.parse_branch(line);
+                (
+                    BranchInfo {
+                        name: branch_name,
+                        upstream: upstream_name,
+                        head_commit: String::new(),
+                        detached: false,
+                    },
+                    0,
+                    0,
+                )
+            };
+        }
+        (
+            BranchInfo {
+                name: "HEAD".to_string(),
+                upstream: None,
+                head_commit: String::new(),
+                detached: false,
+            },
+            0,
+            0,
+        )
+    }
 
-                        for part in ahead_behind.split(',') {
-                            let part = part.trim();
-                            if part.starts_with("ahead") {
-                                ahead = part
-                                    .split_whitespace()
-                                    .nth(1)
-                                    .and_then(|s| s.parse().ok())
-                                    .unwrap_or(0);
-                            } else if part.starts_with("behind") {
-                                behind = part
-                                    .split_whitespace()
-                                    .nth(1)
-                                    .and_then(|s| s.parse().ok())
-                                    .unwrap_or(0);
-                            }
-                        }
+    fn parse_ahead_behind(&self, output_part: &str) -> (bool, usize, usize) {
+        if output_part == "(no branch)" {
+            (true, 0, 0)
+        } else if let Some(ahead_behind_part) = output_part.split('[').nth(1) {
+            let ahead_behind = ahead_behind_part.trim_end_matches(']');
+            let mut ahead = 0;
+            let mut behind = 0;
 
-                        return (ahead, behind);
-                    }
+            for part in ahead_behind.split(',') {
+                let part = part.trim();
+                if part.starts_with("ahead") {
+                    ahead = part
+                        .split_whitespace()
+                        .nth(1)
+                        .and_then(|s| s.parse().ok())
+                        .unwrap_or(0);
+                } else if part.starts_with("behind") {
+                    behind = part
+                        .split_whitespace()
+                        .nth(1)
+                        .and_then(|s| s.parse().ok())
+                        .unwrap_or(0);
                 }
             }
+            (false, ahead, behind)
+        } else {
+            (false, 0, 0)
         }
-        (0, 0)
+    }
+
+    fn parse_branch(&self, output_part: &str) -> (String, Option<String>) {
+        let mut branch_section = output_part.split("...");
+        let branch_name = branch_section
+            .next()
+            .map(str::to_string)
+            .unwrap_or("HEAD".to_string());
+        let upstream_name = branch_section.next().map(str::to_string);
+        (branch_name, upstream_name)
     }
 }
 
@@ -113,10 +165,15 @@ impl GitBackend for ShellBackend {
 
         let stdout = String::from_utf8_lossy(&output.stdout);
         let (staged, modified, untracked, conflicted) = self.parse_porcelain_status(&stdout);
-        let (ahead, behind) = self.parse_ahead_behind(&stdout);
-
-        let branch = self.branch_info(repo_path)?;
+        let (mut branch, ahead, behind) = self.parse_porcelain_branch(&stdout);
         let is_dirty = staged > 0 || modified > 0 || untracked > 0 || conflicted > 0;
+
+        // Get HEAD commit
+        let commit_output = self.run_git(repo_path, &["rev-parse", "--short", "HEAD"])?;
+        let head_commit = String::from_utf8_lossy(&commit_output.stdout)
+            .trim()
+            .to_string();
+        branch.head_commit = head_commit;
 
         Ok(RepoStatus {
             branch,
@@ -127,45 +184,6 @@ impl GitBackend for ShellBackend {
             modified,
             staged,
             conflicted,
-        })
-    }
-
-    fn branch_info(&self, repo_path: &Path) -> Result<BranchInfo> {
-        let output = self.run_git(repo_path, &["symbolic-ref", "--short", "HEAD"])?;
-
-        let name = if output.status.success() {
-            String::from_utf8_lossy(&output.stdout).trim().to_string()
-        } else {
-            // Detached HEAD state
-            let output = self.run_git(repo_path, &["rev-parse", "--short", "HEAD"])?;
-            format!("HEAD@{}", String::from_utf8_lossy(&output.stdout).trim())
-        };
-
-        // Get upstream
-        let upstream_output = self.run_git(
-            repo_path,
-            &[
-                "rev-parse",
-                "--abbrev-ref",
-                &format!("{}@{{upstream}}", name),
-            ],
-        );
-
-        let upstream = upstream_output
-            .ok()
-            .filter(|o| o.status.success())
-            .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string());
-
-        // Get HEAD commit
-        let commit_output = self.run_git(repo_path, &["rev-parse", "--short", "HEAD"])?;
-        let head_commit = String::from_utf8_lossy(&commit_output.stdout)
-            .trim()
-            .to_string();
-
-        Ok(BranchInfo {
-            name,
-            upstream,
-            head_commit,
         })
     }
 
@@ -204,55 +222,63 @@ impl GitBackend for ShellBackend {
             stderr: String::from_utf8_lossy(&output.stderr).to_string(),
         })
     }
-
-    fn remotes(&self, repo_path: &Path) -> Result<Vec<String>> {
-        let output = self.run_git(repo_path, &["remote"])?;
-        if !output.status.success() {
-            return Err(Error::Git("Failed to list remotes".to_string()));
-        }
-
-        Ok(String::from_utf8_lossy(&output.stdout)
-            .lines()
-            .map(|s| s.trim().to_string())
-            .filter(|s| !s.is_empty())
-            .collect())
-    }
-
-    fn branches(&self, repo_path: &Path) -> Result<Vec<String>> {
-        let output = self.run_git(repo_path, &["branch", "--format=%(refname:short)"])?;
-        if !output.status.success() {
-            return Err(Error::Git("Failed to list branches".to_string()));
-        }
-
-        Ok(String::from_utf8_lossy(&output.stdout)
-            .lines()
-            .map(|s| s.trim().to_string())
-            .filter(|s| !s.is_empty())
-            .collect())
-    }
 }
 
 #[cfg(test)]
-mod tests {
+mod status_tests {
     use super::*;
 
     #[test]
     fn test_parse_porcelain_status() {
         let backend = ShellBackend::new();
-        let output =
-            "## main...origin/main [ahead 1, behind 2]\n M file1.txt\n?? file2.txt\nA  file3.txt";
-        let (staged, modified, untracked, _conflicted) = backend.parse_porcelain_status(output);
-        assert_eq!(staged, 1); // A  file3.txt
+        let output = "## master...origin/master [ahead 1, behind 2]\n M file1.md\n?? file2.sh\nA  file3.txt\nA  file4.txt\n?? file5.jpg\nUU conflict.txt\nAA added-by-both.txt";
+        let (staged, modified, untracked, conflicted) = backend.parse_porcelain_status(output);
+        assert_eq!(staged, 2); // A  file3.txt , A  file4.txt
         assert_eq!(modified, 1); // M file1.txt
-        assert_eq!(untracked, 1); // ?? file2.txt
+        assert_eq!(untracked, 2); // ?? file2.txt, ?? file5.jpg
+        assert_eq!(conflicted, 2); // UU conflict.txt, AA added-by-both.txt
     }
 
     #[test]
-    fn test_parse_ahead_behind() {
+    fn should_parse_correctly_when_ahead_behind_shown() {
         let backend = ShellBackend::new();
-        let output = "## main...origin/main [ahead 3, behind 5]";
-        let (ahead, behind) = backend.parse_ahead_behind(output);
+        let output = "## main...origin/main [ahead 3, behind 5]\n?? file1.sh\n";
+        let (branch, ahead, behind) = backend.parse_porcelain_branch(output);
         assert_eq!(ahead, 3);
         assert_eq!(behind, 5);
+        assert_eq!(branch.name, "main");
+        assert_eq!(branch.upstream, Some("origin/main".to_string()));
+        assert!(!branch.detached);
+    }
+
+    #[test]
+    fn should_parse_to_zero_when_ahead_behind_not_shown() {
+        let backend = ShellBackend::new();
+        let output = "## master...origin/master";
+        let (branch, ahead, behind) = backend.parse_porcelain_branch(output);
+        assert_eq!(ahead, 0);
+        assert_eq!(behind, 0);
+        assert_eq!(branch.name, "master");
+        assert_eq!(branch.upstream, Some("origin/master".to_string()));
+        assert!(!branch.detached);
+        let output = "## feature/abc...origin/feature/abc [behind 100]";
+        let (branch, ahead, behind) = backend.parse_porcelain_branch(output);
+        assert_eq!(ahead, 0);
+        assert_eq!(behind, 100);
+        assert_eq!(branch.name, "feature/abc");
+        assert_eq!(branch.upstream, Some("origin/feature/abc".to_string()));
+        assert!(!branch.detached);
+    }
+
+    #[test]
+    fn should_parse_to_zero_when_head_is_detached() {
+        let backend = ShellBackend::new();
+        let output = "## HEAD (no branch)";
+        let (branch, ahead, behind) = backend.parse_porcelain_branch(output);
+        assert_eq!(ahead, 0);
+        assert_eq!(behind, 0);
+        assert!(branch.detached);
+        assert_eq!(branch.name, "HEAD");
+        assert!(branch.upstream.is_none());
     }
 }
