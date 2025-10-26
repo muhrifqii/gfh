@@ -58,11 +58,6 @@ impl Gih {
     pub fn config_mut(&mut self) -> &mut Config {
         &mut self.config
     }
-
-    /// Get the backend
-    pub fn backend(&self) -> &Arc<dyn GitBackend> {
-        &self.backend
-    }
 }
 
 #[cfg(test)]
