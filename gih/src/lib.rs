@@ -5,6 +5,7 @@ use crate::{
 };
 
 pub mod backend;
+pub mod concurrency;
 pub mod config;
 pub mod error;
 pub mod ignore;

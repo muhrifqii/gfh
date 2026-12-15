@@ -1,0 +1,4 @@
+[test_config]
+name = "default coverage"
+output-dir = "./coverage_output"
+out = ["Html", "Xml"]

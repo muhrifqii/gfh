@@ -3,3 +3,8 @@
 
 DS_STORE
 .idea
+
+/coverage_output
+
+# local design specs, not committed
+/specs

@@ -4,7 +4,7 @@ use std::{
 };
 
 use crate::{
-    backend::{GitBackend, GitOutput},
+    backend::{GitBackend, GitResult},
     error::{Error, Result},
     repo::{BranchInfo, RepoStatus},
 };
@@ -150,6 +150,56 @@ impl ShellBackend {
         let upstream_name = branch_section.next().map(str::to_string);
         (branch_name, upstream_name)
     }
+
+    fn parse_merged_with_ff(&self, output: &str) -> Option<GitResult> {
+        if output.contains("Fast-forward") {
+            // Extract commit range if available
+            // Format: "Updating abc123..def456"
+            if let Some(range_line) = output.lines().find(|l| l.contains("Updating")) {
+                if let Some(range) = range_line.split_whitespace().nth(1) {
+                    let parts: Vec<&str> = range.split("..").collect();
+                    if parts.len() == 2 {
+                        // Count commits (rough estimate from stats)
+                        let commits = output
+                            .lines()
+                            .filter(|l| {
+                                l.contains("changed")
+                                    || l.contains("insertion")
+                                    || l.contains("deletion")
+                            })
+                            .count();
+
+                        return Some(GitResult::FastForward {
+                            from_commit: parts[0].to_string(),
+                            to_commit: parts[1].to_string(),
+                            commits: commits.max(1),
+                        });
+                    }
+                }
+            }
+        }
+        None
+    }
+
+    fn git_success(output: &Output) -> GitResult {
+        GitResult::Success {
+            message: output_as_str(output),
+        }
+    }
+
+    fn git_error(output: &Output, default_error: &str) -> Error {
+        if output.stderr.is_empty() {
+            Error::Git(default_error.to_string())
+        } else {
+            Error::Git(
+                err_as_str(output)
+                    .lines()
+                    .next()
+                    .unwrap_or(default_error)
+                    .to_string(),
+            )
+        }
+    }
 }
 
 impl GitBackend for ShellBackend {
@@ -187,41 +237,67 @@ impl GitBackend for ShellBackend {
         })
     }
 
-    fn pull(&self, repo_path: &Path) -> Result<GitOutput> {
+    fn pull(&self, repo_path: &Path) -> Result<GitResult> {
         let output = self.run_git(repo_path, &["pull"])?;
-        Ok(GitOutput {
-            success: output.status.success(),
-            stdout: String::from_utf8_lossy(&output.stdout).to_string(),
-            stderr: String::from_utf8_lossy(&output.stderr).to_string(),
-        })
+        if output.status.success() {
+            let output = output_as_str(&output);
+            let output = output.trim();
+            if output.contains("Already up to date") || output.contains("Already up-to-date") {
+                return Ok(GitResult::AlreadyUpToDate);
+            }
+            // Try to parse fast-forward
+            if let Some(ff_result) = self.parse_merged_with_ff(output) {
+                return Ok(ff_result);
+            }
+            // Generic update
+            return Ok(GitResult::Updated {
+                summary: output
+                    .lines()
+                    .take(3)
+                    .collect::<Vec<_>>()
+                    .join(" ")
+                    .chars()
+                    .take(100)
+                    .collect(),
+            });
+        }
+        Err(ShellBackend::git_error(&output, "Pull failed"))
     }
 
-    fn push(&self, repo_path: &Path) -> Result<GitOutput> {
+    fn push(&self, repo_path: &Path) -> Result<GitResult> {
         let output = self.run_git(repo_path, &["push"])?;
-        Ok(GitOutput {
-            success: output.status.success(),
-            stdout: String::from_utf8_lossy(&output.stdout).to_string(),
-            stderr: String::from_utf8_lossy(&output.stderr).to_string(),
-        })
+        if output.status.success() {
+            Ok(ShellBackend::git_success(&output))
+        } else {
+            Err(ShellBackend::git_error(&output, "Push failed"))
+        }
     }
 
-    fn fetch(&self, repo_path: &Path) -> Result<GitOutput> {
+    fn fetch(&self, repo_path: &Path) -> Result<GitResult> {
         let output = self.run_git(repo_path, &["fetch", "--all"])?;
-        Ok(GitOutput {
-            success: output.status.success(),
-            stdout: String::from_utf8_lossy(&output.stdout).to_string(),
-            stderr: String::from_utf8_lossy(&output.stderr).to_string(),
-        })
+        if output.status.success() {
+            Ok(ShellBackend::git_success(&output))
+        } else {
+            Err(ShellBackend::git_error(&output, "Fetch failed"))
+        }
     }
 
-    fn execute(&self, repo_path: &Path, args: &[&str]) -> Result<GitOutput> {
+    fn execute(&self, repo_path: &Path, args: &[&str]) -> Result<GitResult> {
         let output = self.run_git(repo_path, args)?;
-        Ok(GitOutput {
-            success: output.status.success(),
-            stdout: String::from_utf8_lossy(&output.stdout).to_string(),
-            stderr: String::from_utf8_lossy(&output.stderr).to_string(),
-        })
+        if output.status.success() {
+            Ok(ShellBackend::git_success(&output))
+        } else {
+            Err(ShellBackend::git_error(&output, "Execution failed"))
+        }
     }
+}
+
+fn output_as_str(output: &Output) -> String {
+    String::from_utf8_lossy(&output.stdout).to_string()
+}
+
+fn err_as_str(output: &Output) -> String {
+    String::from_utf8_lossy(&output.stderr).to_string()
 }
 
 #[cfg(test)]
@@ -280,5 +356,16 @@ mod status_tests {
         assert!(branch.detached);
         assert_eq!(branch.name, "HEAD");
         assert!(branch.upstream.is_none());
+    }
+
+    #[test]
+    fn should_parse_nothing_when_git_output_empty() {
+        let backend = ShellBackend::new();
+        let output = "\n\n";
+        let (branch, ahead, behind) = backend.parse_porcelain_branch(output);
+        assert_eq!(ahead, 0);
+        assert_eq!(behind, 0);
+        assert!(branch.upstream.is_none());
+        assert_eq!(branch.name, "HEAD");
     }
 }

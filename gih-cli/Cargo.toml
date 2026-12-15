@@ -19,3 +19,4 @@ clap.workspace = true
 anyhow.workspace = true
 colored.workspace = true
 serde.workspace = true
+indicatif.workspace = true
